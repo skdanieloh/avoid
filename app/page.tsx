@@ -122,7 +122,7 @@ export default function Page() {
     g.player.dir = 0;
     g.player.x = (w.w - g.player.w) / 2;
     g.player.y = w.h - w.ground - g.player.h - 8;
-    w.safeLane = laneFromX(g.player.x + g.player.w / 2);
+    w.safeLane = Math.max(0, Math.min(w.lanes - 1, Math.floor((g.player.x + g.player.w / 2) / w.laneW)));
     setScore(0);
     setCompareMsg("내 점수 vs 친구 점수");
     setShareCode("");
