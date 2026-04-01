@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>똥 피하기 게임</title>
+  <style>
+    :root {
+      --bg1: #8fd3ff;
+      --bg2: #e5f8ff;
+      --ground: #8ecf7a;
+      --panel: rgba(0, 0, 0, 0.62);
+      --text: #ffffff;
+      --accent: #ffd166;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: auto;
+      background: linear-gradient(var(--bg1), var(--bg2));
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 100vh;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      color: var(--text);
+      font-weight: 700;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+      font-size: clamp(16px, 2.2vw, 24px);
+      z-index: 4;
+    }
+
+    .panel {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 5;
+      padding: 16px;
+      overflow: auto;
+    }
+
+    .card {
+      width: min(92vw, 560px);
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 16px;
+      padding: 22px;
+      text-align: left;
+      backdrop-filter: blur(5px);
+    }
+
+    .card h1, .card h2 {
+      margin: 0 0 10px;
+      font-size: clamp(24px, 5vw, 34px);
+      text-align: center;
+    }
+    .card h2 {
+      font-size: clamp(18px, 3.5vw, 24px);
+      margin-top: 18px;
+    }
+    .card p {
+      margin: 6px 0;
+      line-height: 1.35;
+      opacity: 0.95;
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--accent);
+      color: #1f1f1f;
+      margin-top: 14px;
+      min-width: 140px;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 12px;
+    }
+    .btn-row button {
+      margin-top: 0;
+      min-width: 120px;
+    }
+
+    input, textarea {
+      width: 100%;
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 14px;
+      background: rgba(255,255,255,0.93);
+      color: #111;
+      margin-top: 6px;
+    }
+    textarea {
+      min-height: 64px;
+      resize: vertical;
+    }
+    label {
+      display: block;
+      margin-top: 8px;
+      font-size: 13px;
+      opacity: 0.95;
+    }
+    .muted {
+      opacity: 0.85;
+      font-size: 13px;
+    }
+    .center {
+      text-align: center;
+    }
+    .result {
+      font-size: 20px;
+      font-weight: 800;
+      text-align: center;
+      margin-top: 8px;
+    }
+    .rank-list {
+      list-style: none;
+      margin: 8px 0 0;
+      padding: 0;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .rank-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.15);
+      font-size: 14px;
+    }
+    .rank-list li:last-child {
+      border-bottom: none;
+    }
+    .section {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(255,255,255,0.25);
+    }
+
+    .controls {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 6;
+      display: none;
+      justify-content: center;
+      gap: 18px;
+      pointer-events: none;
+    }
+
+    .touch-btn {
+      width: 88px;
+      height: 64px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(0, 0, 0, 0.45);
+      color: #fff;
+      font-size: 28px;
+      font-weight: 800;
+      pointer-events: auto;
+    }
+    .touch-btn:active,
+    .touch-btn.active {
+      background: rgba(90, 90, 90, 0.72);
+      transform: translateY(1px);
+    }
+
+    @media (max-width: 900px), (pointer: coarse) {
+      .controls { display: flex; }
+      .card { padding-bottom: 88px; }
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" aria-label="똥 피하기 게임"></canvas>
+    <div class="hud" id="scoreLabel">점수: 0</div>
+
+    <div class="panel" id="startPanel">
+      <div class="card">
+        <h1>똥 피하기 게임</h1>
+        <p>하늘에서 떨어지는 똥을 오래 피하세요.</p>
+        <p>데스크탑: ← / → 방향키</p>
+        <p>모바일: 하단 좌/우 버튼 길게 누르기</p>
+        <label for="playerNameStart">닉네임</label>
+        <input id="playerNameStart" maxlength="16" placeholder="이름을 입력하세요" />
+
+        <h2>랭킹 TOP 5</h2>
+        <ul class="rank-list" id="rankListStart"></ul>
+
+        <div class="section">
+          <h2>친구 점수 비교</h2>
+          <label for="friendCodeStart">친구 코드 입력</label>
+          <textarea id="friendCodeStart" placeholder="친구에게 받은 코드를 붙여넣기"></textarea>
+          <div class="btn-row">
+            <button id="compareFromStartBtn">비교하기</button>
+          </div>
+          <p class="center" id="compareSummaryStart">내 점수 vs 친구 점수</p>
+          <div class="result" id="compareResultStart">-</div>
+        </div>
+
+        <div class="btn-row">
+          <button id="startBtn">게임 시작</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel hidden" id="gameOverPanel">
+      <div class="card">
+        <h1>Game Over</h1>
+        <p id="finalScore">점수: 0</p>
+        <p class="muted" id="saveStatus">점수가 저장되었습니다.</p>
+
+        <label for="playerNameOver">닉네임</label>
+        <input id="playerNameOver" maxlength="16" placeholder="닉네임 수정 가능" />
+
+        <div class="section">
+          <h2>내 공유 코드</h2>
+          <textarea id="shareCodeOutput" readonly placeholder="공유 코드가 여기에 표시됩니다"></textarea>
+          <div class="btn-row">
+            <button id="generateCodeBtn">공유 코드 생성</button>
+            <button id="copyCodeBtn">코드 복사</button>
+          </div>
+          <p class="muted center" id="copyStatus">코드를 생성한 뒤 복사할 수 있습니다.</p>
+        </div>
+
+        <div class="section">
+          <h2>친구 코드 입력</h2>
+          <textarea id="friendCodeOver" placeholder="친구 코드 붙여넣기"></textarea>
+          <div class="btn-row">
+            <button id="compareFromOverBtn">비교하기</button>
+          </div>
+          <p class="center" id="compareSummaryOver">내 점수 vs 친구 점수</p>
+          <div class="result" id="compareResultOver">-</div>
+        </div>
+
+        <h2>랭킹 TOP 5</h2>
+        <ul class="rank-list" id="rankListOver"></ul>
+
+        <div class="btn-row">
+          <button id="restartBtn">다시 시작</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="touch-btn" id="leftBtn" aria-label="왼쪽 이동">&larr;</button>
+      <button class="touch-btn" id="rightBtn" aria-label="오른쪽 이동">&rarr;</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const scoreLabel = document.getElementById("scoreLabel");
+      const startPanel = document.getElementById("startPanel");
+      const gameOverPanel = document.getElementById("gameOverPanel");
+      const finalScore = document.getElementById("finalScore");
+      const saveStatus = document.getElementById("saveStatus");
+      const startBtn = document.getElementById("startBtn");
+      const restartBtn = document.getElementById("restartBtn");
+      const leftBtn = document.getElementById("leftBtn");
+      const rightBtn = document.getElementById("rightBtn");
+      const playerNameStart = document.getElementById("playerNameStart");
+      const playerNameOver = document.getElementById("playerNameOver");
+      const rankListStart = document.getElementById("rankListStart");
+      const rankListOver = document.getElementById("rankListOver");
+
+      const shareCodeOutput = document.getElementById("shareCodeOutput");
+      const generateCodeBtn = document.getElementById("generateCodeBtn");
+      const copyCodeBtn = document.getElementById("copyCodeBtn");
+      const copyStatus = document.getElementById("copyStatus");
+
+      const friendCodeStart = document.getElementById("friendCodeStart");
+      const friendCodeOver = document.getElementById("friendCodeOver");
+      const compareFromStartBtn = document.getElementById("compareFromStartBtn");
+      const compareFromOverBtn = document.getElementById("compareFromOverBtn");
+      const compareSummaryStart = document.getElementById("compareSummaryStart");
+      const compareResultStart = document.getElementById("compareResultStart");
+      const compareSummaryOver = document.getElementById("compareSummaryOver");
+      const compareResultOver = document.getElementById("compareResultOver");
+
+      const GAME_STATE = { START: "start", RUNNING: "running", OVER: "over" };
+      const STORAGE_KEY = "poop_dodge_rankings_v1";
+      const NAME_KEY = "poop_dodge_player_name_v1";
+      const SHARE_SECRET = "POOP_DODGE_V1_SECRET";
+      let state = GAME_STATE.START;
+
+      const world = { w: 0, h: 0, groundH: 56 };
+      const player = {
+        x: 0,
+        y: 0,
+        w: 34,
+        h: 70,
+        vx: 0,
+        dir: 0,
+        maxSpeed: 620,
+        accel: 1900,
+        drag: 0.86
+      };
+
+      const poops = [];
+      let spawnTimer = 0;
+      let elapsed = 0;
+      let score = 0;
+      let rafId = 0;
+      let lastTs = 0;
+      let audioCtx = null;
+
+      // Difficulty parameters (adjusted over time)
+      let spawnIntervalBase = 0.82;
+      let speedBase = 150;
+      let speedRamp = 13;
+
+      // "Safe path" lane is never used for new spawns, guaranteeing at least one open corridor.
+      let laneCount = 8;
+      let laneWidth = 0;
+      let safeLane = 0;
+      let safeLaneCooldown = 0;
+
+      function resize() {
+        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        world.w = window.innerWidth;
+        world.h = window.innerHeight;
+        canvas.width = Math.floor(world.w * dpr);
+        canvas.height = Math.floor(world.h * dpr);
+        canvas.style.width = world.w + "px";
+        canvas.style.height = world.h + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        world.groundH = Math.max(48, Math.min(72, world.h * 0.1));
+        laneCount = Math.max(6, Math.floor(world.w / 70));
+        laneWidth = world.w / laneCount;
+
+        player.y = world.h - world.groundH - player.h - 8;
+        player.x = Math.min(world.w - player.w, Math.max(0, player.x || (world.w - player.w) * 0.5));
+      }
+
+      function resetGame() {
+        poops.length = 0;
+        elapsed = 0;
+        score = 0;
+        spawnTimer = 0;
+        spawnIntervalBase = 0.82;
+        speedBase = 150;
+        speedRamp = 13;
+        safeLaneCooldown = 0;
+
+        player.x = (world.w - player.w) * 0.5;
+        player.vx = 0;
+        player.dir = 0;
+        safeLane = laneFromX(player.x + player.w * 0.5);
+        scoreLabel.textContent = "점수: 0";
+        shareCodeOutput.value = "";
+        copyStatus.textContent = "코드를 생성한 뒤 복사할 수 있습니다.";
+      }
+
+      function startGame() {
+        resetGame();
+        state = GAME_STATE.RUNNING;
+        startPanel.classList.add("hidden");
+        gameOverPanel.classList.add("hidden");
+        initAudio();
+      }
+
+      function endGame() {
+        state = GAME_STATE.OVER;
+        finalScore.textContent = "점수: " + score;
+        saveScore(score);
+        renderRanking(rankListStart);
+        renderRanking(rankListOver);
+        saveStatus.textContent = "점수가 저장되었습니다.";
+        updateCompareView(compareSummaryOver, compareResultOver, null);
+        gameOverPanel.classList.remove("hidden");
+        playBeep(220, 0.2);
+      }
+
+      function laneFromX(x) {
+        return Math.max(0, Math.min(laneCount - 1, Math.floor(x / laneWidth)));
+      }
+
+      function laneCenterX(lane) {
+        return lane * laneWidth + laneWidth * 0.5;
+      }
+
+      function laneIsClear(lane) {
+        const left = lane * laneWidth;
+        const right = left + laneWidth;
+        const playerZoneTop = player.y - 220;
+        for (let i = 0; i < poops.length; i++) {
+          const p = poops[i];
+          if (p.y > player.y + player.h || p.y < playerZoneTop) continue;
+          const px = p.x;
+          if (px >= left && px <= right) return false;
+        }
+        return true;
+      }
+
+      function updateSafeLane(dt) {
+        safeLaneCooldown -= dt;
+        if (safeLaneCooldown > 0) return;
+
+        // Bias toward player's current lane so the guaranteed safe corridor remains reachable.
+        const playerLane = laneFromX(player.x + player.w * 0.5);
+        const candidateOrder = [];
+        for (let d = 0; d < laneCount; d++) {
+          const a = playerLane - d;
+          const b = playerLane + d;
+          if (a >= 0) candidateOrder.push(a);
+          if (d !== 0 && b < laneCount) candidateOrder.push(b);
+        }
+
+        for (let i = 0; i < candidateOrder.length; i++) {
+          const lane = candidateOrder[i];
+          if (laneIsClear(lane)) {
+            safeLane = lane;
+            safeLaneCooldown = 0.45;
+            return;
+          }
+        }
+
+        // If all lanes are temporarily occupied in the danger band, keep current lane.
+        safeLaneCooldown = 0.2;
+      }
+
+      function spawnPoop() {
+        const t = elapsed;
+        const dynamicInterval = Math.max(0.22, spawnIntervalBase - t * 0.012);
+        const amount = 1 + (Math.random() < Math.min(0.45, t * 0.007) ? 1 : 0);
+
+        for (let i = 0; i < amount; i++) {
+          let lane;
+          let tries = 0;
+          do {
+            lane = Math.floor(Math.random() * laneCount);
+            tries++;
+          } while ((lane === safeLane) && tries < 10);
+
+          if (lane === safeLane) continue;
+
+          const jitter = (Math.random() - 0.5) * laneWidth * 0.36;
+          const x = laneCenterX(lane) + jitter;
+          const s = speedBase + t * speedRamp + Math.random() * 90;
+          const r = Math.max(10, Math.min(18, 10 + t * 0.08 + Math.random() * 4.5));
+
+          poops.push({
+            x: Math.max(r, Math.min(world.w - r, x)),
+            y: -24 - Math.random() * 36,
+            r,
+            vy: s,
+            wiggle: Math.random() * Math.PI * 2
+          });
+        }
+
+        spawnTimer = dynamicInterval;
+      }
+
+      function updatePlayer(dt) {
+        if (player.dir !== 0) {
+          player.vx += player.dir * player.accel * dt;
+        } else {
+          player.vx *= Math.pow(player.drag, dt * 60);
+        }
+        player.vx = Math.max(-player.maxSpeed, Math.min(player.maxSpeed, player.vx));
+        player.x += player.vx * dt;
+
+        if (player.x < 0) {
+          player.x = 0;
+          player.vx = 0;
+        } else if (player.x + player.w > world.w) {
+          player.x = world.w - player.w;
+          player.vx = 0;
+        }
+      }
+
+      function updatePoops(dt) {
+        for (let i = poops.length - 1; i >= 0; i--) {
+          const p = poops[i];
+          p.y += p.vy * dt;
+          p.wiggle += dt * 5.5;
+          p.x += Math.sin(p.wiggle) * 14 * dt;
+
+          if (p.y - p.r > world.h) {
+            poops.splice(i, 1);
+          }
+        }
+      }
+
+      function checkCollision() {
+        const px = player.x;
+        const py = player.y;
+        const pw = player.w;
+        const ph = player.h;
+
+        for (let i = 0; i < poops.length; i++) {
+          const p = poops[i];
+          const closestX = Math.max(px, Math.min(p.x, px + pw));
+          const closestY = Math.max(py, Math.min(p.y, py + ph));
+          const dx = p.x - closestX;
+          const dy = p.y - closestY;
+          if ((dx * dx + dy * dy) <= p.r * p.r) return true;
+        }
+        return false;
+      }
+
+      function drawBackground() {
+        const sky = ctx.createLinearGradient(0, 0, 0, world.h);
+        sky.addColorStop(0, "#8fd3ff");
+        sky.addColorStop(1, "#e8f9ff");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, world.w, world.h);
+
+        ctx.fillStyle = "#8ecf7a";
+        ctx.fillRect(0, world.h - world.groundH, world.w, world.groundH);
+      }
+
+      function drawSkeleton() {
+        const x = player.x;
+        const y = player.y;
+        const w = player.w;
+        const h = player.h;
+        const center = x + w * 0.5;
+
+        ctx.strokeStyle = "#f5f8ff";
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+
+        // Head
+        ctx.beginPath();
+        ctx.arc(center, y + 11, 9, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Body
+        ctx.beginPath();
+        ctx.moveTo(center, y + 20);
+        ctx.lineTo(center, y + h - 24);
+        ctx.stroke();
+
+        // Arms
+        const armSwing = player.vx * 0.01;
+        ctx.beginPath();
+        ctx.moveTo(center, y + 30);
+        ctx.lineTo(center - 16 - armSwing, y + 42);
+        ctx.moveTo(center, y + 30);
+        ctx.lineTo(center + 16 - armSwing, y + 42);
+        ctx.stroke();
+
+        // Legs
+        ctx.beginPath();
+        ctx.moveTo(center, y + h - 24);
+        ctx.lineTo(center - 12 + armSwing, y + h - 2);
+        ctx.moveTo(center, y + h - 24);
+        ctx.lineTo(center + 12 + armSwing, y + h - 2);
+        ctx.stroke();
+      }
+
+      function drawPoop(p) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        ctx.fillStyle = "#6b3e1f";
+        ctx.beginPath();
+        ctx.arc(0, p.r * 0.2, p.r * 0.95, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#7f4b27";
+        ctx.beginPath();
+        ctx.arc(0, -p.r * 0.45, p.r * 0.68, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#93603c";
+        ctx.beginPath();
+        ctx.arc(0, -p.r * 0.92, p.r * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function render() {
+        drawBackground();
+
+        // Debugging aid can be enabled if needed:
+        // drawSafeLane();
+        drawSkeleton();
+        for (let i = 0; i < poops.length; i++) drawPoop(poops[i]);
+      }
+
+      function drawSafeLane() {
+        ctx.fillStyle = "rgba(56, 176, 0, 0.08)";
+        ctx.fillRect(safeLane * laneWidth, 0, laneWidth, world.h - world.groundH);
+      }
+
+      function update(dt) {
+        if (state !== GAME_STATE.RUNNING) return;
+
+        elapsed += dt;
+        score = Math.floor(elapsed * 10);
+        scoreLabel.textContent = "점수: " + score;
+
+        updateSafeLane(dt);
+        updatePlayer(dt);
+        updatePoops(dt);
+
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) spawnPoop();
+
+        if (checkCollision()) {
+          endGame();
+        }
+      }
+
+      function gameLoop(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.033, (ts - lastTs) / 1000);
+        lastTs = ts;
+
+        update(dt);
+        render();
+        rafId = requestAnimationFrame(gameLoop);
+      }
+
+      function setDirectionFromInputs() {
+        const left = input.left ? -1 : 0;
+        const right = input.right ? 1 : 0;
+        player.dir = left + right;
+      }
+
+      const input = { left: false, right: false };
+
+      function bindHoldButton(el, onDown, onUp) {
+        const down = (e) => {
+          e.preventDefault();
+          onDown();
+          el.classList.add("active");
+        };
+        const up = (e) => {
+          e.preventDefault();
+          onUp();
+          el.classList.remove("active");
+        };
+
+        el.addEventListener("pointerdown", down);
+        el.addEventListener("pointerup", up);
+        el.addEventListener("pointercancel", up);
+        el.addEventListener("pointerleave", up);
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowLeft") {
+          input.left = true;
+          e.preventDefault();
+        } else if (e.key === "ArrowRight") {
+          input.right = true;
+          e.preventDefault();
+        }
+        setDirectionFromInputs();
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.key === "ArrowLeft") input.left = false;
+        if (e.key === "ArrowRight") input.right = false;
+        setDirectionFromInputs();
+      });
+
+      bindHoldButton(
+        leftBtn,
+        () => {
+          input.left = true;
+          setDirectionFromInputs();
+        },
+        () => {
+          input.left = false;
+          setDirectionFromInputs();
+        }
+      );
+
+      bindHoldButton(
+        rightBtn,
+        () => {
+          input.right = true;
+          setDirectionFromInputs();
+        },
+        () => {
+          input.right = false;
+          setDirectionFromInputs();
+        }
+      );
+
+      function cleanName(name) {
+        const n = (name || "").trim();
+        return n ? n.slice(0, 16) : "PLAYER";
+      }
+
+      function syncNameInputs(value) {
+        const n = cleanName(value);
+        playerNameStart.value = n;
+        playerNameOver.value = n;
+      }
+
+      function getPlayerName() {
+        return cleanName(playerNameOver.value || playerNameStart.value);
+      }
+
+      function storePlayerName(name) {
+        const n = cleanName(name);
+        localStorage.setItem(NAME_KEY, n);
+        syncNameInputs(n);
+      }
+
+      function loadPlayerName() {
+        const saved = localStorage.getItem(NAME_KEY) || "PLAYER";
+        syncNameInputs(saved);
+      }
+
+      function loadRanking() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const arr = JSON.parse(raw);
+          if (!Array.isArray(arr)) return [];
+          return arr.filter(item =>
+            item &&
+            typeof item.name === "string" &&
+            typeof item.score === "number" &&
+            typeof item.date === "string"
+          );
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveRanking(arr) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+      }
+
+      function saveScore(newScore) {
+        const now = new Date();
+        const dateStr = now.toISOString().slice(0, 10);
+        const row = { name: getPlayerName(), score: newScore, date: dateStr };
+        const ranks = loadRanking();
+        ranks.push(row);
+        ranks.sort((a, b) => b.score - a.score);
+        saveRanking(ranks.slice(0, 5));
+      }
+
+      function renderRanking(target) {
+        const ranks = loadRanking();
+        if (ranks.length === 0) {
+          target.innerHTML = "<li><span>기록 없음</span><span>-</span></li>";
+          return;
+        }
+        target.innerHTML = ranks
+          .map((r, i) =>
+            "<li><span>" + (i + 1) + ". " + escapeHtml(r.name) + "</span><span>" +
+            r.score + " (" + r.date + ")" + "</span></li>"
+          )
+          .join("");
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function encodeShareCode(name, scoreValue, dateStr) {
+        const plain = [name, String(scoreValue), dateStr].join("|");
+        const sig = makeSignature(plain);
+        // payload|signature 형태로 서명 포함
+        return btoa(unescape(encodeURIComponent(plain + "|" + sig)));
+      }
+
+      function decodeShareCode(code) {
+        try {
+          const decoded = decodeURIComponent(escape(atob(code.trim())));
+          const parts = decoded.split("|");
+          if (parts.length !== 4) return null;
+          const payload = parts.slice(0, 3).join("|");
+          const signature = parts[3];
+          if (signature !== makeSignature(payload)) return null;
+          const friendName = cleanName(parts[0]);
+          const friendScore = Number(parts[1]);
+          const friendDate = parts[2];
+          if (!Number.isFinite(friendScore)) return null;
+          return { name: friendName, score: Math.floor(friendScore), date: friendDate };
+        } catch (e) {
+          return null;
+        }
+      }
+
+      // 가벼운 무결성 체크용 서명(보안용 암호화는 아님)
+      function makeSignature(payload) {
+        let hash = 2166136261; // FNV-like seed
+        const text = payload + "|" + SHARE_SECRET;
+        for (let i = 0; i < text.length; i++) {
+          hash ^= text.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        // 짧은 base36 문자열로 변환
+        return (hash >>> 0).toString(36).padStart(7, "0");
+      }
+
+      function compareWithFriend(codeText) {
+        const friend = decodeShareCode(codeText);
+        if (!friend) return { error: "코드가 올바르지 않습니다." };
+
+        const mine = score;
+        let result = "DRAW 🤝";
+        if (mine > friend.score) result = "YOU WIN 🎉";
+        else if (mine < friend.score) result = "YOU LOSE 😢";
+
+        return {
+          mine,
+          friend,
+          result
+        };
+      }
+
+      function updateCompareView(summaryEl, resultEl, data) {
+        if (!data) {
+          summaryEl.textContent = "내 점수 vs 친구 점수";
+          resultEl.textContent = "-";
+          return;
+        }
+        if (data.error) {
+          summaryEl.textContent = data.error;
+          resultEl.textContent = "입력 오류";
+          return;
+        }
+        summaryEl.textContent =
+          "내 점수 " + data.mine + " vs " + data.friend.name + " 점수 " + data.friend.score;
+        resultEl.textContent = data.result;
+      }
+
+      async function copyText(text) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch (e) {}
+        const temp = document.createElement("textarea");
+        temp.value = text;
+        document.body.appendChild(temp);
+        temp.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(temp);
+        return ok;
+      }
+
+      function initAudio() {
+        if (!audioCtx) {
+          try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          } catch (e) {}
+        }
+      }
+
+      function playBeep(freq, duration) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = freq;
+        osc.type = "square";
+        gain.gain.value = 0.01;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.stop(audioCtx.currentTime + duration);
+      }
+
+      startBtn.addEventListener("click", () => {
+        storePlayerName(playerNameStart.value);
+        startGame();
+      });
+      restartBtn.addEventListener("click", () => {
+        storePlayerName(playerNameOver.value);
+        startGame();
+      });
+
+      playerNameStart.addEventListener("change", () => storePlayerName(playerNameStart.value));
+      playerNameOver.addEventListener("change", () => storePlayerName(playerNameOver.value));
+
+      generateCodeBtn.addEventListener("click", () => {
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const code = encodeShareCode(getPlayerName(), score, dateStr);
+        shareCodeOutput.value = code;
+        copyStatus.textContent = "코드가 생성되었습니다.";
+      });
+
+      copyCodeBtn.addEventListener("click", async () => {
+        const code = shareCodeOutput.value.trim();
+        if (!code) {
+          copyStatus.textContent = "먼저 공유 코드를 생성하세요.";
+          return;
+        }
+        const ok = await copyText(code);
+        copyStatus.textContent = ok ? "복사 완료! 친구에게 공유하세요." : "복사 실패: 수동 복사 해주세요.";
+      });
+
+      compareFromStartBtn.addEventListener("click", () => {
+        const result = compareWithFriend(friendCodeStart.value);
+        updateCompareView(compareSummaryStart, compareResultStart, result);
+      });
+
+      compareFromOverBtn.addEventListener("click", () => {
+        const result = compareWithFriend(friendCodeOver.value);
+        updateCompareView(compareSummaryOver, compareResultOver, result);
+      });
+
+      window.addEventListener("resize", resize);
+
+      loadPlayerName();
+      renderRanking(rankListStart);
+      renderRanking(rankListOver);
+      updateCompareView(compareSummaryStart, compareResultStart, null);
+      updateCompareView(compareSummaryOver, compareResultOver, null);
+
+      resize();
+      render();
+      rafId = requestAnimationFrame(gameLoop);
+
+      // Clean up RAF if page is hidden too long (mobile battery friendliness).
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          cancelAnimationFrame(rafId);
+        } else {
+          lastTs = 0;
+          rafId = requestAnimationFrame(gameLoop);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
