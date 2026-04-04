@@ -198,7 +198,8 @@ export default function Page() {
     const spawnInterval = Math.max(0.2, 0.85 - t * 0.011);
     g.spawnTimer -= dt;
     if (g.spawnTimer <= 0) {
-      const count = 1 + (Math.random() < Math.min(0.45, t * 0.007) ? 1 : 0);
+      // 약 2배 많은 똥: 매 스폰 개수 2배 + 스폰 주기 절반
+      const count = 2 * (1 + (Math.random() < Math.min(0.45, t * 0.007) ? 1 : 0));
       for (let i = 0; i < count; i++) {
         let lane = Math.floor(Math.random() * w.lanes);
         let tries = 0;
@@ -287,7 +288,7 @@ export default function Page() {
     const p = g.player;
     const c = p.x + p.w / 2;
     const swing = p.vx * 0.01;
-    ctx.strokeStyle = "#f8fbff";
+    ctx.strokeStyle = "#000000";
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
     ctx.beginPath();

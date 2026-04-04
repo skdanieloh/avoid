@@ -465,7 +465,8 @@
       function spawnPoop() {
         const t = elapsed;
         const dynamicInterval = Math.max(0.22, spawnIntervalBase - t * 0.012);
-        const amount = 1 + (Math.random() < Math.min(0.45, t * 0.007) ? 1 : 0);
+        // 약 2배 많은 똥: 매 스폰마다 개수 2배 + 스폰 주기 절반
+        const amount = 2 * (1 + (Math.random() < Math.min(0.45, t * 0.007) ? 1 : 0));
 
         for (let i = 0; i < amount; i++) {
           let lane;
@@ -560,7 +561,7 @@
         const h = player.h;
         const center = x + w * 0.5;
 
-        ctx.strokeStyle = "#f5f8ff";
+        ctx.strokeStyle = "#000000";
         ctx.lineWidth = 3;
         ctx.lineCap = "round";
 
